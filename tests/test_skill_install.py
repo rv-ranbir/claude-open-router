@@ -25,7 +25,8 @@ class SkillInstallTests(unittest.TestCase):
             source = base / 'source'
             source.mkdir()
             for name in ('install_skill.py', 'SKILL.md', 'launch.py', 'router.py',
-                         'README.md', 'VERIFICATION.md', 'models.example.json'):
+                         'README.md', 'VERIFICATION.md', 'models.example.json',
+                         'cli.py', 'install_cli.py', 'windows_credentials.py'):
                 if (ROOT / name).is_file():
                     shutil.copyfile(ROOT / name, source / name)
             (source / '.env').write_text('private-test-key')
@@ -35,7 +36,8 @@ class SkillInstallTests(unittest.TestCase):
             installed = base / 'skills with spaces' / 'claude-open-router'
             self.assertEqual({p.name for p in installed.iterdir()}, {
                 'install_skill.py', 'SKILL.md', 'launch.py', 'router.py',
-                'README.md', 'VERIFICATION.md', 'models.example.json'})
+                'README.md', 'VERIFICATION.md', 'models.example.json',
+                'cli.py', 'install_cli.py', 'windows_credentials.py'})
             # Launch from a different cwd, using only installed files.
             result = subprocess.run([sys.executable, str(installed / 'launch.py'), '--help'],
                                     cwd=base, capture_output=True, text=True, timeout=10)

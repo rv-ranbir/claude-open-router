@@ -7,7 +7,8 @@ import sys
 
 NAME = 'claude-open-router'
 BUNDLE = ('SKILL.md', 'launch.py', 'router.py', 'README.md', 'VERIFICATION.md',
-          'models.example.json', 'install_skill.py')
+          'models.example.json', 'install_skill.py', 'cli.py', 'install_cli.py',
+          'windows_credentials.py')
 
 
 def main(argv=None):

@@ -46,6 +46,35 @@ testing clarification and installer rollback coverage findings were addressed.
 No personal skill directory was modified during verification. Installation itself
 makes no provider requests and does not resolve the live preflight blocker below.
 
+## CLI command and credential checks (2026-08-28)
+
+The CLI adds `setup`, `start`, `check`, and `forget-key`, plus a separate command
+installer with optional Windows user PATH registration. The default test run now
+has 54 tests: 53 pass and the opt-in native credential test is skipped. Running
+with `CLAUDE_ROUTER_TEST_CREDENTIALS=1` passes all 54 on Windows/Python 3.14.6.
+That native test uses a unique `ClaudeOpenRouter/Test/` entry containing a fake key,
+then deletes it. It does not enumerate or read existing credentials.
+
+Covered additions: native discovery behind the npm shim, nonsecret setup files,
+preflight before key access, cancellation cleanup, refusal of echoed key input,
+resume forwarding, no child environment mutation for saved keys, installed-command
+execution from another directory, no overwrite, and semicolon PATH rejection.
+Compilation and skill metadata validation pass. Independent review findings about
+Windows-only test guards and PATH delimiters were fixed and re-reviewed.
+
+After explicit installation approval, the command was installed at
+`C:\Users\PC\AppData\Local\ClaudeRouter\cli`, and its `bin` directory was added
+to the Windows user PATH. A shell refreshed from the machine/user PATH resolved
+`claude-router` and ran `--help` successfully. Installed runtime bytes matched the
+source. No router configuration file or real OpenRouter key was created by setup.
+Skill installation destinations were not changed in this step.
+
+Native discovery succeeded against the current npm-managed native executable.
+Key-free preflight still stopped on the inherited `ANTHROPIC_BASE_URL` conflict.
+Claude settings were left unchanged. No live subscription or OpenRouter inference
+request was made; the native Credential Manager check is an OS integration test,
+not provider verification.
+
 ## Support and release scope
 
 The routing client is Claude Code terminal only. Codex is an optional host for

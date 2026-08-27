@@ -14,7 +14,7 @@ Choose the upstream by model name:
 | `or/provider/model` | OpenRouter, with `or/` removed | Your OpenRouter API key |
 
 **Release status: experimental; not yet production-ready.** The skill installer
-and router have passed 40 offline tests, but native subscription to OpenRouter
+and router have passed the offline suite, but native subscription to OpenRouter
 to native switching has not been verified in a live Claude Code session.
 See [VERIFICATION.md](VERIFICATION.md) for evidence and outstanding checks.
 This is a personal local utility, not an Anthropic-supported multi-model product.
@@ -33,6 +33,87 @@ This is a personal local utility, not an Anthropic-supported multi-model product
 A skill is agent instructions plus bundled tools, not a provider integration into
 its host. The client launched by this package is always Claude Code, regardless
 of the skill's installation destination.
+
+## Install the CLI once
+
+From this repository in your own PowerShell terminal:
+
+```powershell
+python install_cli.py
+```
+
+No pip installation is required. The installer copies the command runtime, asks
+whether to add it to your **Windows user PATH**, then starts interactive setup.
+Setup discovers the native Claude executable (including the common npm native
+layout), asks for your exact OpenRouter model IDs, runs preflight, and offers to
+save your key in Windows Credential Manager. Enter the key only in that hidden
+terminal prompt. If preflight fails, setup stops before requesting a key.
+
+Open a new terminal after installation. Everyday commands need no file paths:
+
+```powershell
+claude-router setup
+claude-router check
+claude-router start
+claude-router start --resume
+```
+
+Setup is needed only initially or to change configuration. `start --resume` opens
+Claude's conversation picker; `start --resume SESSION` resumes a specific session.
+Extra Claude arguments go after `--`, for example `claude-router start -- --model sonnet`.
+Run `check` and `start` from the project you want Claude to work on.
+
+For installation without configuration, use
+`python install_cli.py --add-path --no-setup` on Windows. For a custom destination,
+use `--prefix` and `--no-path`; add its `bin` directory to PATH yourself. Automatic
+PATH registration and saved-key storage are Windows-only. On other systems use
+`--no-path` and setup with `--no-save-key`; that path has not been tested live here.
+The command uses the Python executable that installed it; reinstall if Python moves.
+
+### Configuration and key storage
+
+On Windows the default runtime is `%LOCALAPPDATA%\ClaudeRouter\cli`, and nonsecret
+settings are in `%LOCALAPPDATA%\ClaudeRouter\config.json`. Other systems use
+`~/.config/claude-router`. `CLAUDE_ROUTER_HOME` overrides that data directory.
+Configuration contains only Claude's executable path, model IDs, and the selected
+key source. It never contains an API key and is independent of `CLAUDE_CONFIG_DIR`.
+
+Key lookup on `start`, **after preflight**, is:
+
+1. `OPENROUTER_API_KEY` from the calling environment, if present.
+2. This router's Windows Credential Manager entry, if saved-key mode is configured.
+3. A hidden interactive prompt if no key was found.
+
+`check` does not read saved keys or make inference requests. Credential Manager
+errors stop startup; there is no plaintext-storage fallback. A terminal that cannot
+hide key input is rejected rather than echoing the key. The key never goes into
+command arguments or the Claude child environment.
+
+Use `claude-router setup --save-key` to save/replace the key, or
+`claude-router setup --no-save-key` to use startup prompts/environment instead.
+The latter does not delete an earlier stored key. To delete it explicitly:
+
+```powershell
+claude-router forget-key
+```
+
+The entry `ClaudeOpenRouter/OpenRouter` is shared by this router's configurations
+for the same Windows user. No Claude credentials are read from Credential Manager.
+Other applications running as that Windows user can access generic credentials;
+secure storage is not isolation from malicious local tools. The implementation uses
+[Microsoft's Credential Manager API](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw).
+
+### Update or uninstall the CLI
+
+Stop running router sessions first. Move the existing `cli` installation aside,
+then rerun the installer; existing installation directories are never overwritten.
+Retain the old copy until the new version passes preflight and your live checks.
+To roll back, restore the old copy to the original location. Nonsecret configuration
+and the saved key are separate and survive runtime updates.
+
+Before uninstalling, use `claude-router forget-key` if you want the saved key deleted.
+Remove only the installed `cli` directory and its `bin` entry from your user PATH;
+optionally remove the separate router configuration. Do not remove Claude settings.
 
 ## Install setup guidance as a skill
 
@@ -59,7 +140,7 @@ python install_skill.py --skills-dir "D:\Projects\skill-bundles"
 ```
 
 The installer appends `claude-open-router` and copies only the skill instructions,
-router, launcher, installer, example model file, and documentation. The result is
+router, launcher, CLI/credential helpers, installers, example model file, and documentation. The result is
 self-contained; it does not depend on this checkout. It needs Python 3.10+ but no
 pip packages or network access to install. You can copy or zip that generated folder
 and place it in another machine's skills directory.
@@ -71,7 +152,9 @@ preflight and your live checks. To roll back, move the replacement aside and res
 the backup to its original name. To uninstall, remove only the
 installed `claude-open-router` folder. No persistent Claude settings are changed,
 and keys/local model configuration are not packaged. Installation does not launch
-Claude, authorize paid requests, or fix existing preflight conflicts.
+Claude, authorize paid requests, or fix existing preflight conflicts. Installing
+the skill does not register the CLI command; run its bundled `install_cli.py` once
+if the command is not installed.
 
 The skill folder contains its own `launch.py`; use its absolute path when launching
 from another project. Repository paths in the examples below refer to this checkout.
@@ -116,53 +199,39 @@ startup available as the rollback path.
 
 ## Start from your project directory
 
-First run ordinary `claude` and check `/status`: it must report your Claude
-subscription login, not an API key or Console billing. Exit with `/exit`.
-Do not run `/logout` as part of this setup.
+First run ordinary Claude and check `/status`: it must report subscription login,
+not an API key or Console billing. Exit with `/exit`; do not run `/logout`.
 
-Then run the launcher **from the project you want to work on**. On this machine:
-
-```powershell
-python "D:\Projects\claude-open-router\launch.py" --check
-```
-
-The check makes no API requests. It checks executable availability and common
-settings conflicts; it cannot prove which account/billing Claude will use.
-
-Choose a real OpenRouter model ID from your account. For example, the documented
-Claude alias `~anthropic/claude-sonnet-latest` can serve as an initial compatibility
-check. It is still paid through OpenRouter, not your subscription:
+From your intended project, after CLI installation and setup:
 
 ```powershell
-python "D:\Projects\claude-open-router\launch.py" --or-model "~anthropic/claude-sonnet-latest"
+claude-router check
+claude-router start --resume
 ```
 
-If `OPENROUTER_API_KEY` is not already in the launcher's environment, it asks for
-the key with a hidden terminal prompt. It does not save it. The launcher removes
-that environment variable from the Claude child process.
+Select the existing Claude conversation in the resume picker. For a new conversation,
+use `claude-router start`. No second profile or conversation-copy mechanism is used.
+The router cannot attach to an already running Claude process. Exit that process
+normally and resume through the launcher; subsequent model switches are intended
+to happen within the same running session.
 
-If Claude is not on PATH, add `--claude "C:\path\to\claude.exe"`. On macOS/Linux
-use `python3 /path/to/launch.py ...`. The launcher also checks the native install
-location under `~/.local/bin`.
+Preflight checks common settings conflicts but does not prove account billing.
+Existing parent-directory settings still apply. In the inspected local environment,
+`D:\Projects\.claude\settings.local.json` contained an `ANTHROPIC_BASE_URL` override;
+it was left unchanged. A settings change needs separate authorization.
 
-Pass ordinary Claude arguments after `--`, for example to resume the conversation
-you were already working on:
-
-```powershell
-python "D:\Projects\claude-open-router\launch.py" --or-model "~anthropic/claude-sonnet-latest" -- --resume
-```
-
-The router cannot attach itself to an already running Claude process. Starting
-through the launcher is a one-time restart for that session; model switches after
-launch are intended to happen inside that same process. No second profile or
-conversation-copy mechanism is used.
+If auto-discovery fails, specify the native executable once with
+`claude-router setup --claude "C:\path\to\claude.exe"`. Python and Claude must run
+in the same environment if using WSL. The original `launch.py` remains available
+for direct invocation; run `python launch.py --help` from the checkout for its flags.
+It does not automatically load the CLI's saved configuration or stored key.
 
 ## Switch during the conversation
 
 After the assistant finishes its current turn:
 
 ```text
-/model or/~anthropic/claude-sonnet-latest
+/model or/provider/model
 /model sonnet
 ```
 
@@ -170,7 +239,8 @@ For another provider, use `/model or/` followed by its exact OpenRouter model ID
 The prefix is case-sensitive. The router does not resolve Anthropic aliases;
 Claude Code normally resolves `sonnet`/`opus` before sending the request.
 
-Repeat `--or-model` to advertise multiple IDs. Alternatively copy
+Rerun `claude-router setup` to change models; enter comma-separated IDs or repeat
+`--or-model` on the setup command. For direct `launch.py` invocation, copy
 `models.example.json`, fill its `models` array with real IDs without the `or/`
 prefix, and pass `--config` with that file's path. Keys do not belong in this file.
 
@@ -215,7 +285,8 @@ different model to Claude may also encounter thinking-signature compatibility.
   a fresh header allowlist containing only its own authorization, API version,
   content type and applicable non-OAuth beta capabilities. Account metadata is
   removed from OpenRouter request bodies.
-- No global environment or Claude settings files are edited. The existing
+- The router never edits Claude settings or global environment. The separate CLI
+  installer can add its command directory to the Windows user PATH with consent. The existing
   `CLAUDE_CONFIG_DIR`, if any, is preserved. Claude itself may still save its normal
   session history, selected model and model-discovery cache.
 - The server binds only to `127.0.0.1` on an automatically chosen port. Every
@@ -285,7 +356,7 @@ From the repository checkout (the installed skill does not include `tests/`):
 
 ```text
 python -m unittest discover -s tests -v
-python -m py_compile launch.py router.py install_skill.py
+python -m py_compile launch.py router.py cli.py windows_credentials.py install_cli.py install_skill.py
 python launch.py --help
 ```
 

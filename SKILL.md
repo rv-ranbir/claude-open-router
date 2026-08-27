@@ -33,34 +33,45 @@ settings, upload context, or incur provider charges.
 
 ## Setup and launch
 
-1. Locate Python 3.10+ and the existing Claude CLI. On Windows use a native
-   `claude.exe`; if PATH points to an npm shim, inspect that shim's executable
-   target and pass its real path with `--claude`. Do not reinstall or modify the CLI.
-2. Confirm subscription login using Claude's own `auth status` or interactive
-   `/status`. Report only login/provider/subscription fields, not identity or
-   credentials. Do not read credential files. Local status is not live inference.
-3. From the user's intended project, run `python "<skill-folder>/launch.py"
-   --claude "<native-cli>" --check`. Resolve the angle-bracket paths before use.
-   If an inherited setting or environment override blocks preflight, identify its
-   source without exposing values and stop for authorization. Skill installation
-   does not authorize persistent settings edits, clearing overrides, logout,
-   profile replacement, or bypassing preflight.
-4. Ask for exact OpenRouter model IDs if unknown (without `or/`). Explain separate
-   billing and that switching sends the active request's conversation/code context
-   to OpenRouter and its serving provider. Do not choose a paid model silently.
-   The key must be entered by the user in the launcher's hidden local terminal prompt
-   or supplied locally through `OPENROUTER_API_KEY`. Never request it in chat,
-   insert it in a tool call, command argument, file, settings, or transcript.
-5. Give the user the resolved command to run in their interactive terminal:
+Use the installed `claude-router` CLI for normal operation. If it is missing,
+run this skill folder's `install_cli.py` in the user's interactive terminal once.
+It offers Windows user PATH registration and invokes setup; get authorization for
+installation outside the workspace and PATH changes. The user never needs to type
+absolute launcher paths for everyday work. Skill installation alone does not
+register the command. Read README for installation/update/rollback details.
+
+1. Run `claude-router setup` in the intended project. It discovers native Claude
+   and asks for exact OpenRouter model IDs. If discovery fails, use
+   `setup --claude` with the verified executable once; never execute npm shim text.
+2. Preflight stops on inherited authentication/base-URL overrides. Identify their
+   source without exposing values, then obtain authorization before changing them.
+   Do not bypass checks, clear overrides, replace profiles, or log out of Claude.
+3. Explain separate OpenRouter billing and transfer of active request context to
+   OpenRouter and its serving provider. The user enters the key in setup's hidden
+   terminal prompt if they choose Windows Credential Manager storage. Otherwise
+   startup prompts privately or reads a locally supplied `OPENROUTER_API_KEY`.
+   Never request keys in chat or place them in tool calls, arguments, plaintext
+   files, or Claude settings. Use only this router's credential entry; never read
+   Claude credential files or enumerate other stored credentials.
+4. Confirm subscription login using Claude's own `/status` or `auth status`;
+   report only login/provider/subscription fields. Run `claude-router check` from
+   the intended project. It performs no key reads or inference requests.
+5. In the user's terminal, run:
 
    ```text
-   python "<skill-folder>/launch.py" --claude "<native-cli>" --or-model "<provider/model>" -- --resume
+   claude-router start --resume
    ```
 
-   Use `--resume` only to continue an existing conversation; omit it for a new one.
-   An existing client must exit and resume through the launcher: the skill cannot
-   hot-attach. Do not start a nested interactive Claude client inside an active
-   Claude tool shell. Preserve cwd and `CLAUDE_CONFIG_DIR`.
+   Select the existing Claude conversation; omit `--resume` for a new one. The
+   current Claude client must exit normally before resuming through the router.
+   Do not start nested interactive Claude inside an active Claude tool shell.
+   Preserve cwd and `CLAUDE_CONFIG_DIR`. Installation/setup is not live verification.
+
+`setup --save-key` replaces the saved OpenRouter key only with the user's consent.
+`setup --no-save-key` selects prompt/environment mode without deleting a previous
+saved key; `forget-key` explicitly deletes this router's Windows credential entry.
+Same-user applications can access generic Windows credentials: stored keys are not
+isolated from malicious tools. Do not claim stronger isolation.
 
 ## Switching and verification
 

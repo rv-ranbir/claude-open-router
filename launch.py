@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import warnings
 
 from router import LOCAL_HEADER, RouterConfig, create_server, validate_model
 
@@ -134,7 +135,19 @@ def run_child(command, env):
         signal.signal(signal.SIGINT, previous)
 
 
-def main(argv=None):
+def hidden_key(prompt='OpenRouter API key (not saved): '):
+    if not sys.stdin.isatty():
+        raise ValueError('Run in your interactive terminal for a hidden key prompt, or set OPENROUTER_API_KEY locally.')
+    # getpass otherwise warns and falls back to echoing input on some terminals.
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', getpass.GetPassWarning)
+        try:
+            return getpass.getpass(prompt)
+        except getpass.GetPassWarning:
+            raise ValueError('This terminal cannot hide input. Use a normal interactive terminal.') from None
+
+
+def main(argv=None, *, key_provider=None):
     parser = argparse.ArgumentParser(description=__doc__, epilog=
         'Pass Claude arguments after --. Example: launch.py --or-model vendor/model -- --resume SESSION')
     parser.add_argument('--claude', default='claude', help='Native Claude executable name or path')
@@ -162,10 +175,10 @@ def main(argv=None):
             print('No API calls made. Verify subscription authentication with /status during the live check.')
             return 0
         key = os.environ.get('OPENROUTER_API_KEY')
+        if not key and key_provider is not None:
+            key = key_provider()
         if not key:
-            if not sys.stdin.isatty():
-                raise ValueError('Set OPENROUTER_API_KEY locally or run in a terminal for a hidden key prompt')
-            key = getpass.getpass('OpenRouter API key (not saved): ')
+            key = hidden_key()
         config = RouterConfig(openrouter_key=key, local_token=token, models=tuple(models))
         server = create_server(config)
         base = f'http://127.0.0.1:{server.server_port}'
