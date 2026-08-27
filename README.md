@@ -1,5 +1,10 @@
 # Local model router for Claude Code
 
+**This router targets the Claude Code terminal CLI only. It does not route Codex
+CLI or Codex desktop requests.** Installing its skill in Codex gives Codex setup
+and troubleshooting instructions for Claude Code; it does not change Codex
+models, providers, authentication, or the current Codex conversation.
+
 One running Claude Code client, its existing profile, and its existing conversation.
 Choose the upstream by model name:
 
@@ -8,13 +13,32 @@ Choose the upstream by model name:
 | Any name without `or/` | Anthropic | The credential Claude Code already sends |
 | `or/provider/model` | OpenRouter, with `or/` removed | Your OpenRouter API key |
 
-**Status: implemented and tested offline, not verified against a live Claude Code
-subscription or OpenRouter account.** See [VERIFICATION.md](VERIFICATION.md).
+**Release status: experimental; not yet production-ready.** The skill installer
+and router have passed 40 offline tests, but native subscription to OpenRouter
+to native switching has not been verified in a live Claude Code session.
+See [VERIFICATION.md](VERIFICATION.md) for evidence and outstanding checks.
 This is a personal local utility, not an Anthropic-supported multi-model product.
 
-## Install as a skill
+## Client compatibility
 
-From this repository, choose the agent that should discover the skill:
+| Use | Scope of this package |
+|---|---|
+| Route Claude Code terminal requests | Implemented; live subscription/OpenRouter switching remains unverified |
+| Install the skill in Claude Code | Adds guidance for configuring and operating this router |
+| Install the skill in Codex | Adds guidance for helping set up Claude Code; does not route Codex itself |
+| Switch a Codex conversation to OpenRouter through this router | Not implemented |
+| Use a Claude subscription to authenticate Codex requests | Not implemented |
+| Attach the router to an already running client | Not implemented; exit and resume Claude Code through the launcher |
+
+A skill is agent instructions plus bundled tools, not a provider integration into
+its host. The client launched by this package is always Claude Code, regardless
+of the skill's installation destination.
+
+## Install setup guidance as a skill
+
+From this repository, choose where the agent should discover the instructions.
+`--target` selects the **skill directory**, not the routed client:
+
 
 ```powershell
 python install_skill.py --target codex
@@ -24,7 +48,8 @@ python install_skill.py --target claude
 Run either command, or both if wanted. Codex installs under
 `$CODEX_HOME/skills` (default `~/.codex/skills`); Claude Code installs under
 `$CLAUDE_CONFIG_DIR/skills` (default `~/.claude/skills`). Reload skills or start a
-new agent session, then ask it to use `claude-open-router` to set up model switching.
+new agent session, then ask it to use `claude-open-router` to set up model switching
+**in Claude Code**.
 In Codex you can explicitly invoke `$claude-open-router`.
 
 For a custom location or a portable folder to share:
@@ -39,14 +64,44 @@ self-contained; it does not depend on this checkout. It needs Python 3.10+ but n
 pip packages or network access to install. You can copy or zip that generated folder
 and place it in another machine's skills directory.
 
-Existing destinations are refused, never overwritten. To update, move the old
-skill folder aside first, then rerun the installer. To uninstall, remove only the
+Existing destinations are refused, never overwritten. To update, exit any router
+using that installed copy, move the old skill folder outside the active skills
+directory, then rerun the installer. Keep the backup until the replacement passes
+preflight and your live checks. To roll back, move the replacement aside and restore
+the backup to its original name. To uninstall, remove only the
 installed `claude-open-router` folder. No persistent Claude settings are changed,
 and keys/local model configuration are not packaged. Installation does not launch
 Claude, authorize paid requests, or fix existing preflight conflicts.
 
 The skill folder contains its own `launch.py`; use its absolute path when launching
 from another project. Repository paths in the examples below refer to this checkout.
+
+## Production-readiness gates
+
+Passing offline tests proves the covered local behavior, not provider compatibility
+or billing. Before relying on this for regular work:
+
+1. Complete the live checklist in [VERIFICATION.md](VERIFICATION.md) using a
+   disposable project and non-sensitive conversation. Record the date, OS, Python
+   and Claude CLI versions, exact model IDs, and pass/fail outcomes without keys,
+   account identifiers, prompts, or raw request traces.
+2. Verify native subscription authentication and native request success; then
+   OpenRouter selection, conversation recall, a harmless tool call, and return to
+   native in the same session. Confirm provider attribution using subscription
+   status and OpenRouter Activity. Absence from Activity alone is not proof of
+   native success.
+3. Verify real terminal Ctrl+C, exit/router shutdown, and conversation resume.
+   Test each intended model's context and tool compatibility; the first custom
+   picker entry does not establish that every advertised model is selectable.
+4. Retain a known-good package outside the active skill-discovery directory.
+   Recheck after Claude CLI, provider/model, or router updates. A live pass applies
+   only to the recorded combination, not every model or platform.
+
+No live combination is currently certified by this project. Installation tests
+were run on Windows with Python 3.14.6; macOS/Linux execution and real agent skill
+discovery have not been verified here. There is no availability guarantee, managed
+service, unattended failover, or shared-host security boundary. Keep direct Claude
+startup available as the rollback path.
 
 ## Requirements
 
@@ -202,6 +257,20 @@ or turn a subscription into a third-party credential service.
 - Only direct HTTPS egress is implemented. Corporate HTTPS proxy support, remote
   control, GUI/IDE launch integration and multi-user hosting are out of scope.
 
+## Troubleshooting without changing authentication
+
+| Symptom | Safe next step |
+|---|---|
+| PATH resolves to a Windows npm shim | Locate the native executable used by that shim and pass `--claude` explicitly |
+| Preflight reports `ANTHROPIC_BASE_URL` or an authentication override | Identify the environment/settings source, including parent-directory settings; get approval before changing it. Do not bypass preflight or replace the profile |
+| No hidden key prompt in an agent tool terminal | Run the launcher yourself in an interactive terminal. Do not paste the key into chat or tool arguments |
+| Model rejected or absent from the picker | Check the exact model ID and try it as the first configured entry; do not silently choose another paid model |
+| Unsupported content, auth failure, or native quota error | Stop and report the error category without raw traces. No automatic provider fallback, credential substitution, or paid retry |
+
+The install target never fixes these issues and never grants permission to edit
+persistent settings or make paid requests. Native authentication remains owned
+by Claude Code. Do not log out or apply direct-OpenRouter authentication overrides.
+
 ## Stop or revert
 
 Use `/exit` in Claude Code. The launcher shuts down the router and returns Claude's
@@ -216,7 +285,7 @@ From the repository checkout (the installed skill does not include `tests/`):
 
 ```text
 python -m unittest discover -s tests -v
-python -m py_compile launch.py router.py
+python -m py_compile launch.py router.py install_skill.py
 python launch.py --help
 ```
 

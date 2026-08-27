@@ -1,6 +1,6 @@
 ---
 name: claude-open-router
-description: Use when setting up or troubleshooting manual switching between Claude subscription models and separately billed OpenRouter models in one Claude Code conversation using the local Python router.
+description: Use when setting up or troubleshooting manual switching between Claude subscription models and separately billed OpenRouter models in one Claude Code conversation using the local Python router. Not for changing Codex models or routing Codex requests.
 ---
 
 # Claude OpenRouter
@@ -10,6 +10,26 @@ Claude Code CLI. Installing this skill does not attach a router to a running cli
 Read [README.md](README.md) for setup and compatibility details; use
 [VERIFICATION.md](VERIFICATION.md) to distinguish offline evidence from live results.
 Paths below are relative to this skill folder, not the user's working directory.
+
+## Host versus routed client
+
+The router supports Claude Code terminal requests only. `--target codex` installs
+these instructions in Codex so it can help the user configure Claude Code. It does
+not route Codex CLI/desktop requests, switch the current Codex conversation's
+provider, or give Codex access to a Claude subscription. `--target claude` also
+selects only a skill directory. If asked for Codex routing, state that it is not
+implemented here; do not change Codex configuration or present Claude launch
+commands as a Codex integration.
+
+## Readiness contract
+
+Treat this package as experimental until the live checks are recorded. Installer
+tests, metadata validation, auth status, and preflight are not proof of production
+readiness. For a readiness report, state separately: offline evidence, live evidence
+with tested versions/model IDs, and remaining blockers. Follow README's production
+checklist; never promote an untested model/platform based on another model's result.
+Do not turn a request to polish or install the skill into permission to change
+settings, upload context, or incur provider charges.
 
 ## Setup and launch
 

@@ -2,7 +2,7 @@
 
 Date: 2026-08-27. Environment: Windows, Python 3.13.13.
 
-## Offline checks
+## Original offline checks (2026-08-27)
 
 35 tests pass with `python -m unittest discover -s tests -v`.
 The suite uses real local HTTP connections and temporary upstream servers, plus a
@@ -45,6 +45,14 @@ testing clarification and installer rollback coverage findings were addressed.
 
 No personal skill directory was modified during verification. Installation itself
 makes no provider requests and does not resolve the live preflight blocker below.
+
+## Support and release scope
+
+The routing client is Claude Code terminal only. Codex is an optional host for
+setup instructions, not a supported routing client. Skill metadata and temporary
+installation checks do not prove real agent discovery or live provider operation.
+The package remains experimental, not production-ready; use the README readiness
+gates before regular use. No macOS/Linux or live provider combination is certified.
 
 ## Not verified live
 
