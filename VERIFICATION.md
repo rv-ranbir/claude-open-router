@@ -75,6 +75,30 @@ Claude settings were left unchanged. No live subscription or OpenRouter inferenc
 request was made; the native Credential Manager check is an OS integration test,
 not provider verification.
 
+## Confirmed settings repair (2026-08-28)
+
+With explicit user authorization, only the `ANTHROPIC_BASE_URL` entry was removed
+from `D:\Projects\.claude\settings.local.json`. All other parsed setting values
+were verified unchanged. The shared parent-file impact was explicitly accepted.
+Key-free preflight then passed using the discovered native Claude executable.
+This supersedes the earlier blocker observations below; it is not live inference.
+
+Interactive `claude-router setup` now offers the same narrowly scoped repair with
+confirmation for each user/project settings file. It never displays setting values,
+changes authentication settings or managed policy, or repairs during `start`/`check`.
+Tests cover confirmed parent-file repair, refusal without confirmation, malformed
+or duplicate JSON, managed-file exclusion, and concurrent changes. Windows file
+replacement uses the OS API without ignoring ACL merge errors; original access
+permissions are applied to temporary files before writing contents. Repair tests
+are restricted to fixture paths and cannot traverse real user settings. The current
+standard suite passes 61 tests, with one opt-in credential test skipped (62 total).
+The installed runtime was refreshed and verified. Windows package virtualization
+resolved the runtime under the Codex app's LocalCache; the command wrapper and user
+PATH now point to that actual directory, with the obsolete logical PATH entry
+removed. The installer now resolves created paths before writing the wrapper and
+registering PATH. Installed help and key-free preflight passed. No real API key was
+supplied and no live provider requests were made.
+
 ## Support and release scope
 
 The routing client is Claude Code terminal only. Codex is an optional host for
@@ -99,9 +123,9 @@ Claude's own `auth status --json` command reported `loggedIn: true`,
 This is local authentication status, not proof of a successful subscription
 inference request. No credential file was inspected directly.
 
-Preflight with the explicit executable is blocked by `ANTHROPIC_BASE_URL` in
+Earlier preflight with the explicit executable was blocked by `ANTHROPIC_BASE_URL` in
 the inherited `D:\Projects\.claude\settings.local.json`. That settings file was
-not modified. No OpenRouter key is present in the launcher's inspected environment,
+not modified at that stage; see the subsequent confirmed repair above. No OpenRouter key was present in the launcher's inspected environment,
 and no model IDs have been selected. No live provider inference requests were made.
 Therefore no claim is made that an actual subscription session has successfully
 switched providers. Windows console cancellation is tested at the handler level,

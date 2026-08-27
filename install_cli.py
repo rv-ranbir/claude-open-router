@@ -1,4 +1,4 @@
-"""Install the claude-router command; no pip dependencies or Claude settings edits."""
+"""Install the claude-router command and offer interactive setup; no pip dependencies."""
 import argparse
 import ctypes
 import os
@@ -67,16 +67,6 @@ def main(argv=None):
             raise ValueError('Incomplete CLI bundle; reinstall from the project or complete skill folder.')
         contents = {name: (source / name).read_bytes() for name in FILES}
         python = str(Path(sys.executable).resolve())
-        entry = str(prefix / 'app' / 'cli.py')
-        if os.name == 'nt':
-            # Fixed quoted paths only; secret input is never accepted as a CLI argument.
-            if any(c in python + entry for c in '"%!\r\n'):
-                raise ValueError('Install/Python paths cannot contain quotes, percent signs, exclamation marks or newlines.')
-            wrapper = '@echo off\nsetlocal DisableDelayedExpansion\n"' + python + '" "' + entry + '" %*\nexit /b %errorlevel%\n'
-            command = bin_dir / 'claude-router.cmd'
-        else:
-            wrapper = '#!/bin/sh\nexec ' + shlex.quote(python) + ' ' + shlex.quote(entry) + ' "$@"\n'
-            command = bin_dir / 'claude-router'
         prefix.mkdir(parents=True, exist_ok=False)
         created = []
         try:
@@ -87,19 +77,32 @@ def main(argv=None):
                 with target.open('xb') as output:
                     created.append(target)
                     output.write(content)
+            entry = str((prefix / 'app' / 'cli.py').resolve())
+            if os.name == 'nt':
+                # Fixed quoted paths only; secret input is never accepted as a CLI argument.
+                if any(c in python + entry for c in '"%!\r\n'):
+                    raise ValueError('Install/Python paths cannot contain quotes, percent signs, exclamation marks or newlines.')
+                wrapper = '@echo off\nsetlocal DisableDelayedExpansion\n"' + python + '" "' + entry + '" %*\nexit /b %errorlevel%\n'
+                command = bin_dir / 'claude-router.cmd'
+            else:
+                wrapper = '#!/bin/sh\nexec ' + shlex.quote(python) + ' ' + shlex.quote(entry) + ' "$@"\n'
+                command = bin_dir / 'claude-router'
             with command.open('x', encoding='utf-8', newline='') as output:
                 created.append(command)
                 output.write(wrapper)
             if os.name != 'nt':
                 command.chmod(0o755)
-        except OSError:
+        except (OSError, ValueError):
             for target in reversed(created):
                 target.unlink(missing_ok=True)
             for directory in (bin_dir, prefix / 'app', prefix):
                 if directory.exists():
                     directory.rmdir()
             raise
-        print('CLI installed at: ' + str(prefix))
+        # Packaged Windows hosts can virtualize new AppData paths. Register the
+        # actual created directory so ordinary external terminals can find it.
+        bin_dir = bin_dir.resolve()
+        print('CLI installed at: ' + str(prefix.resolve()))
         if add_path:
             add_user_path(bin_dir)
             print('User PATH updated. Open a new terminal for the claude-router command.')

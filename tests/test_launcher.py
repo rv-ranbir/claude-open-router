@@ -14,6 +14,16 @@ from launch import build_child_env, load_models, check_settings
 
 
 class LauncherTests(unittest.TestCase):
+    def test_user_settings_enumeration_excludes_managed_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = root / 'project'
+            profile = root / 'profile'
+            paths = launch.user_settings_paths(project, profile)
+            self.assertIn(profile / 'settings.json', paths)
+            self.assertIn(root / '.claude/settings.local.json', paths)
+            self.assertFalse(any(path.name == 'managed-settings.json' for path in paths))
+
     def test_same_profile_and_unrelated_environment_are_preserved(self):
         original = {'CLAUDE_CONFIG_DIR': '/existing/claude', 'PATH': '/bin',
                     'OPENROUTER_API_KEY': 'secret-key', 'CLAUDE_CODE_OAUTH_TOKEN': 'native-token'}

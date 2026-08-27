@@ -19,9 +19,13 @@ class CliTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
-        self.env = patch.dict(os.environ, {'CLAUDE_ROUTER_HOME': str(self.home)})
+        self.env = patch.dict(os.environ, {'CLAUDE_ROUTER_HOME': str(self.home),
+                                          'CLAUDE_CONFIG_DIR': str(self.home / 'profile')})
         self.env.start()
         self.addCleanup(self.env.stop)
+        repair = patch.object(cli, 'offer_base_url_repair')
+        repair.start()
+        self.addCleanup(repair.stop)
 
     def config(self, source='prompt'):
         (self.home / 'config.json').write_text(json.dumps({
@@ -118,6 +122,99 @@ class CliTests(unittest.TestCase):
             def forbidden():
                 self.fail('Credential read before preflight')
             self.assertEqual(launch.main([], key_provider=forbidden), 2)
+
+
+class SettingsRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.project = self.root / 'project'
+        self.project.mkdir()
+        self.profile = self.root / 'profile'
+        self.profile.mkdir()
+        self.settings = self.root / '.claude/settings.local.json'
+        self.settings.parent.mkdir()
+        self.original = {'env': {'ANTHROPIC_BASE_URL': 'private-endpoint', 'OTHER': 'keep'},
+                         'permissions': {'allow': ['Read']}}
+        self.settings.write_text(json.dumps(self.original))
+        # Repair tests must never traverse the real user/profile ancestors.
+        paths = patch.object(launch, 'user_settings_paths', return_value=[self.settings])
+        paths.start()
+        self.addCleanup(paths.stop)
+
+    def test_setup_repairs_before_preflight_without_key_access(self):
+        def preflight(args):
+            self.assertNotIn('ANTHROPIC_BASE_URL', json.loads(self.settings.read_text())['env'])
+            self.assertIn('--check', args)
+            return 0
+        with patch.object(cli, 'discover_claude', return_value=sys.executable), \
+             patch.object(cli.launch, 'main', side_effect=preflight), \
+             patch.object(cli.sys.stdin, 'isatty', return_value=True), \
+             patch.object(cli, 'config_home', return_value=self.root / 'router'), \
+             patch('builtins.input', return_value='y'), \
+             patch.object(cli, 'hidden_key', side_effect=AssertionError('Must not request key')), \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['setup', '--or-model', 'vendor/coder', '--no-save-key']), 0)
+        self.assertTrue((self.root / 'router/config.json').is_file())
+
+    def test_confirmed_repair_removes_only_override_from_parent_settings(self):
+        output = io.StringIO()
+        with patch.object(cli.sys.stdin, 'isatty', return_value=True), \
+             patch('builtins.input', return_value='y'), contextlib.redirect_stdout(output):
+            cli.offer_base_url_repair(self.project, self.profile)
+        self.assertEqual(json.loads(self.settings.read_text()),
+                         {'env': {'OTHER': 'keep'}, 'permissions': {'allow': ['Read']}})
+        self.assertNotIn('private-endpoint', output.getvalue())
+        self.assertIn(str(self.settings), output.getvalue())
+
+    def test_declining_or_noninteractive_keeps_original_bytes(self):
+        raw = self.settings.read_bytes()
+        for interactive in (True, False):
+            with self.subTest(interactive=interactive), \
+                 patch.object(cli.sys.stdin, 'isatty', return_value=interactive), \
+                 patch('builtins.input', return_value='n'), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(ValueError):
+                    cli.offer_base_url_repair(self.project, self.profile)
+            self.assertEqual(self.settings.read_bytes(), raw)
+
+    def test_duplicate_keys_fail_without_mutation(self):
+        raw = b'{"env":{"ANTHROPIC_BASE_URL":"one","ANTHROPIC_BASE_URL":"two"}}'
+        self.settings.write_bytes(raw)
+        with self.assertRaises(ValueError):
+            cli.offer_base_url_repair(self.project, self.profile)
+        self.assertEqual(self.settings.read_bytes(), raw)
+
+    def test_concurrent_settings_edit_is_not_overwritten(self):
+        changed = b'{"env":{"ANTHROPIC_BASE_URL":"changed"},"new":true}'
+        def confirm(prompt):
+            self.settings.write_bytes(changed)
+            return 'y'
+        with patch.object(cli.sys.stdin, 'isatty', return_value=True), \
+             patch('builtins.input', side_effect=confirm), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(ValueError):
+                cli.offer_base_url_repair(self.project, self.profile)
+        self.assertEqual(self.settings.read_bytes(), changed)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows ACL protection')
+    def test_acl_failure_happens_before_settings_bytes_are_written(self):
+        raw = self.settings.read_bytes()
+        def refuse(path, temporary):
+            self.assertEqual(Path(temporary).read_bytes(), b'')
+            raise ValueError('Cannot protect replacement')
+        with patch.object(cli, 'protect_settings_temp', side_effect=refuse):
+            with self.assertRaises(ValueError):
+                cli.replace_settings(self.settings, raw, b'{"env":{}}')
+        self.assertEqual(self.settings.read_bytes(), raw)
+        self.assertEqual(list(self.settings.parent.glob('.router-settings-*')), [])
+
+    def test_managed_file_is_not_a_repair_candidate(self):
+        self.settings.write_text('{"env":{}}')
+        managed = self.profile / 'managed-settings.json'
+        managed.write_text(json.dumps(self.original))
+        with patch('builtins.input', side_effect=AssertionError('Must not prompt for managed settings')):
+            cli.offer_base_url_repair(self.project, self.profile)
+        self.assertEqual(json.loads(managed.read_text()), self.original)
 
 
 class CommandInstallTests(unittest.TestCase):

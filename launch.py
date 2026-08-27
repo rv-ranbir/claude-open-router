@@ -72,13 +72,19 @@ def load_models(path, extra):
     return list(dict.fromkeys(validate_model(model) for model in models))
 
 
-def check_settings(project, config_dir):
-    """Read settings only; never inspect .credentials.json or change any file."""
+def user_settings_paths(project, config_dir):
+    """User-editable settings only; managed policy is deliberately excluded."""
     paths = [Path(config_dir) / 'settings.json']
     project = Path(project).resolve()
     for directory in (project, *project.parents):
         paths.extend([directory / '.claude' / 'settings.json',
                       directory / '.claude' / 'settings.local.json'])
+    return list(dict.fromkeys(paths))
+
+
+def check_settings(project, config_dir):
+    """Read settings only; never inspect .credentials.json or change any file."""
+    paths = user_settings_paths(project, config_dir)
     if os.name == 'nt':
         paths.append(Path(os.environ.get('ProgramFiles', r'C:\Program Files')) /
                      'ClaudeCode' / 'managed-settings.json')

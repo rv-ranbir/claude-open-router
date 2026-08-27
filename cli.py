@@ -1,5 +1,6 @@
 """Convenient commands for the Claude Code subscription/OpenRouter router."""
 import argparse
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -67,6 +68,109 @@ def launcher_args(data):
     return args
 
 
+def unique_settings_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate Claude settings keys; repair refused.')
+        result[key] = value
+    return result
+
+
+def protect_settings_temp(path, temporary):
+    """Apply the original Windows DACL before writing any settings contents."""
+    lib = ctypes.WinDLL('advapi32', use_last_error=True)
+    get = lib.GetNamedSecurityInfoW
+    get.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32] + [ctypes.POINTER(ctypes.c_void_p)] * 5
+    get.restype = ctypes.c_uint32
+    set_security = lib.SetNamedSecurityInfoW
+    set_security.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32] + [ctypes.c_void_p] * 4
+    set_security.restype = ctypes.c_uint32
+    free = ctypes.WinDLL('kernel32', use_last_error=True).LocalFree
+    free.argtypes = [ctypes.c_void_p]
+    free.restype = ctypes.c_void_p
+    descriptor = ctypes.c_void_p()
+    dacl = ctypes.c_void_p()
+    if get(str(path), 1, 4, None, None, ctypes.byref(dacl), None, ctypes.byref(descriptor)):
+        raise ValueError('Cannot read settings file permissions; repair refused.')
+    try:
+        # Protect this temporary DACL from broader parent-directory inheritance.
+        if set_security(str(temporary), 1, 4 | 0x80000000, None, None, dacl, None):
+            raise ValueError('Cannot protect temporary settings file; repair refused.')
+    finally:
+        free(descriptor)
+
+
+def replace_settings(path, original, updated):
+    """Replace confirmed content; refuse detected concurrent changes."""
+    if path.is_symlink() or path.resolve() != path.absolute():
+        raise ValueError('Redirected Claude settings paths cannot be repaired automatically.')
+    fd, temporary = tempfile.mkstemp(prefix='.router-settings-', suffix='.tmp', dir=path.parent)
+    attempted = False
+    completed = False
+    backup = temporary + '.previous'
+    try:
+        with os.fdopen(fd, 'wb') as output:
+            if os.name == 'nt':
+                protect_settings_temp(path, temporary)
+            output.write(updated)
+        if path.read_bytes() != original:
+            raise ValueError('Claude settings changed during confirmation; rerun setup.')
+        if os.name == 'nt':
+            # ReplaceFile preserves the original file ACL; never ignore ACL merge errors.
+            replace = ctypes.WinDLL('kernel32', use_last_error=True).ReplaceFileW
+            replace.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
+                                ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
+            replace.restype = ctypes.c_int
+            if Path(backup).exists():
+                raise ValueError('Recovery file already exists; repair refused.')
+            attempted = True
+            if not replace(str(path), temporary, backup, 0, None, None):
+                raise ValueError('Settings replacement failed; recovery files were retained next to the settings file.')
+        else:
+            os.chmod(temporary, path.stat().st_mode & 0o777)
+            os.replace(temporary, path)
+        completed = True
+        if Path(backup).exists():
+            Path(backup).unlink()
+    finally:
+        if (not attempted or completed) and Path(temporary).exists():
+            Path(temporary).unlink()
+
+
+def offer_base_url_repair(project, config_dir):
+    for path in launch.user_settings_paths(project, config_dir):
+        if not path.is_file():
+            continue
+        raw = path.read_bytes()
+        try:
+            data = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique_settings_object)
+            if not isinstance(data, dict) or not isinstance(data.get('env', {}), dict):
+                raise ValueError()
+        except (ValueError, UnicodeError):
+            raise ValueError('Cannot safely parse Claude settings; repair refused without printing contents.') from None
+        keys = [key for key in data.get('env', {}) if key.upper() == 'ANTHROPIC_BASE_URL']
+        if not keys:
+            continue
+        print('Saved ANTHROPIC_BASE_URL conflicts with the per-launch local router: ' + str(path))
+        print('Removing it affects every project using this settings file. Other settings will be preserved.')
+        if not sys.stdin.isatty():
+            raise ValueError('Run setup in your interactive terminal to approve this settings repair.')
+        if input('Remove only ANTHROPIC_BASE_URL from this file? [y/N]: ').strip().lower() != 'y':
+            raise ValueError('Settings repair declined; setup stopped before requesting a key.')
+        for key in keys:
+            del data['env'][key]
+        newline = '\r\n' if b'\r\n' in raw else '\n'
+        rendered = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').replace('\n', newline)
+        updated = rendered.encode('utf-8')
+        if raw.startswith(b'\xef\xbb\xbf'):
+            updated = b'\xef\xbb\xbf' + updated
+        replace_settings(path, raw, updated)
+        if json.loads(path.read_text(encoding='utf-8-sig')) != data:
+            raise ValueError('Settings repair verification failed; setup stopped.')
+        print('Removed only ANTHROPIC_BASE_URL; all other setting values verified unchanged.')
+
+
 def setup(args):
     executable = discover_claude(args.claude)
     models = args.or_model
@@ -76,7 +180,11 @@ def setup(args):
         models = input('OpenRouter model IDs, comma-separated (without or/): ').split(',')
     models = list(dict.fromkeys(launch.validate_model(m.strip()) for m in models))
     data = {'claude': executable, 'models': models, 'key_source': 'prompt'}
-    # Resolve configuration conflicts before any secret prompt or credential access.
+    # Only setup may offer a confirmed settings repair. Startup/check stay read-only.
+    launch.check_env_conflicts(os.environ)
+    profile = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude').expanduser()
+    offer_base_url_repair(Path.cwd(), profile)
+    # Resolve remaining conflicts before any secret prompt or credential access.
     result = launch.main(launcher_args(data) + ['--check'])
     if result:
         return result

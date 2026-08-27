@@ -43,9 +43,14 @@ register the command. Read README for installation/update/rollback details.
 1. Run `claude-router setup` in the intended project. It discovers native Claude
    and asks for exact OpenRouter model IDs. If discovery fails, use
    `setup --claude` with the verified executable once; never execute npm shim text.
-2. Preflight stops on inherited authentication/base-URL overrides. Identify their
-   source without exposing values, then obtain authorization before changing them.
-   Do not bypass checks, clear overrides, replace profiles, or log out of Claude.
+2. For saved `ANTHROPIC_BASE_URL` conflicts, setup shows each user/project settings
+   path, warns of impact on other projects, and asks before removing only that
+   entry. Let the user decide per file; do not answer for them unless they explicitly
+   authorized that exact change. Other values are preserved, though formatting may
+   change. Managed policy, authentication settings and calling-shell overrides are
+   never repaired automatically. Declining or noninteractive input stops setup.
+   `start` and `check` remain read-only. Do not bypass checks, replace profiles, or
+   log out of Claude.
 3. Explain separate OpenRouter billing and transfer of active request context to
    OpenRouter and its serving provider. The user enters the key in setup's hidden
    terminal prompt if they choose Windows Credential Manager storage. Otherwise

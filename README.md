@@ -47,7 +47,9 @@ whether to add it to your **Windows user PATH**, then starts interactive setup.
 Setup discovers the native Claude executable (including the common npm native
 layout), asks for your exact OpenRouter model IDs, runs preflight, and offers to
 save your key in Windows Credential Manager. Enter the key only in that hidden
-terminal prompt. If preflight fails, setup stops before requesting a key.
+terminal prompt. When a saved `ANTHROPIC_BASE_URL` conflicts, setup offers the
+confirmed repair described below. Any remaining preflight failure stops setup
+before requesting a key.
 
 Open a new terminal after installation. Everyday commands need no file paths:
 
@@ -69,6 +71,38 @@ use `--prefix` and `--no-path`; add its `bin` directory to PATH yourself. Automa
 PATH registration and saved-key storage are Windows-only. On other systems use
 `--no-path` and setup with `--no-save-key`; that path has not been tested live here.
 The command uses the Python executable that installed it; reinstall if Python moves.
+Packaged Windows hosts may redirect AppData storage; the installer registers the
+actual created path. Keep the printed installation location and use that same
+`--prefix` when updating, so you do not create competing command installations.
+
+### Setup repairs saved base-URL conflicts
+
+A saved `ANTHROPIC_BASE_URL` tells Claude to use an existing endpoint, which can
+interfere with this router's temporary localhost URL. Run `claude-router setup`
+from your intended project; you do not need to edit JSON manually.
+
+For each conflicting user/project settings file, setup shows the path, warns that
+other projects using it will be affected, and asks:
+
+```text
+Remove only ANTHROPIC_BASE_URL from this file? [y/N]:
+```
+
+Answer `y` only if you want to remove that override. Setup preserves all other
+setting values and verifies the result; JSON indentation may be normalized. It
+refuses malformed/duplicate-key JSON, redirected paths, and detected concurrent
+edits. On Windows, temporary files receive the original access permissions before
+any settings contents are written, and replacement preserves the settings file's
+ACL; if replacement
+fails, adjacent recovery files may remain for manual recovery. No setting values
+or endpoint URLs are printed.
+
+Only the base-URL entry is eligible. Authentication keys/tokens, `apiKeyHelper`,
+managed policy, and calling-shell environment variables are never changed by this
+repair. Those conflicts still require separate resolution. Declining or running
+without an interactive terminal stops setup before key entry. Each file requires
+its own confirmation; already-approved repairs remain if a later step is cancelled.
+`start` and `check` never repair settings or prompt to change them.
 
 ### Configuration and key storage
 
@@ -218,7 +252,9 @@ to happen within the same running session.
 Preflight checks common settings conflicts but does not prove account billing.
 Existing parent-directory settings still apply. In the inspected local environment,
 `D:\Projects\.claude\settings.local.json` contained an `ANTHROPIC_BASE_URL` override;
-it was left unchanged. A settings change needs separate authorization.
+that one entry was removed with explicit user approval on 2026-08-28. All other
+setting values were verified unchanged, and key-free preflight now passes. Future
+conflicts can be handled through setup's per-file confirmation.
 
 If auto-discovery fails, specify the native executable once with
 `claude-router setup --claude "C:\path\to\claude.exe"`. Python and Claude must run
@@ -285,8 +321,10 @@ different model to Claude may also encounter thinking-signature compatibility.
   a fresh header allowlist containing only its own authorization, API version,
   content type and applicable non-OAuth beta capabilities. Account metadata is
   removed from OpenRouter request bodies.
-- The router never edits Claude settings or global environment. The separate CLI
-  installer can add its command directory to the Windows user PATH with consent. The existing
+- Normal routing, `start`, and `check` never edit Claude settings or global
+  environment. Interactive `setup` can remove only a saved `ANTHROPIC_BASE_URL`
+  after confirmation for that file. The separate CLI installer can add its command
+  directory to the Windows user PATH with consent. The existing
   `CLAUDE_CONFIG_DIR`, if any, is preserved. Claude itself may still save its normal
   session history, selected model and model-discovery cache.
 - The server binds only to `127.0.0.1` on an automatically chosen port. Every
@@ -333,7 +371,8 @@ or turn a subscription into a third-party credential service.
 | Symptom | Safe next step |
 |---|---|
 | PATH resolves to a Windows npm shim | Locate the native executable used by that shim and pass `--claude` explicitly |
-| Preflight reports `ANTHROPIC_BASE_URL` or an authentication override | Identify the environment/settings source, including parent-directory settings; get approval before changing it. Do not bypass preflight or replace the profile |
+| Preflight reports a saved `ANTHROPIC_BASE_URL` | Run `claude-router setup` in that project and review its per-file removal prompt; other projects using the file can be affected |
+| Preflight reports an authentication, managed-policy, or shell-environment override | Setup does not edit these; resolve the specific conflict with authorization. Do not bypass preflight or replace the profile |
 | No hidden key prompt in an agent tool terminal | Run the launcher yourself in an interactive terminal. Do not paste the key into chat or tool arguments |
 | Model rejected or absent from the picker | Check the exact model ID and try it as the first configured entry; do not silently choose another paid model |
 | Unsupported content, auth failure, or native quota error | Stop and report the error category without raw traces. No automatic provider fallback, credential substitution, or paid retry |
@@ -348,7 +387,9 @@ Use `/exit` in Claude Code. The launcher shuts down the router and returns Claud
 exit code. Ctrl+C remains under Claude's interactive cancellation handling.
 Run ordinary `claude` to return to a direct connection. If Claude remembered a
 prefixed model, run `claude --model sonnet` to select a native model explicitly.
-No installation or persistent router setting needs undoing.
+The temporary routing URL needs no cleanup. Any saved endpoint removed with your
+setup confirmation stays removed; restoring an earlier custom endpoint is a
+separate settings change, not part of ordinary router shutdown.
 
 ## Verify locally
 
