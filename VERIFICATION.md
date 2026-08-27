@@ -1,0 +1,72 @@
+# Verification record
+
+Date: 2026-08-27. Environment: Windows, Python 3.13.13.
+
+## Offline checks
+
+35 tests pass with `python -m unittest discover -s tests -v`.
+The suite uses real local HTTP connections and temporary upstream servers, plus a
+fake subprocess client. No real provider requests or real credentials were used.
+
+Covered behavior:
+
+- Native request body preservation and OAuth capability forwarding.
+- OpenRouter prefix removal and replacement of credentials.
+- No native API key, cookie, custom secret, session header or account metadata in
+  the OpenRouter request.
+- Same message history forwarded across native/OpenRouter/native requests.
+- Ordinary tool call/result preservation and conservative non-Claude adaptation.
+- Explicit rejection of unsupported content and malformed media sources.
+- SSE delivery before upstream completion, both close-delimited and chunked.
+- Native quota errors preserved without automatic paid fallback.
+- Redirect blocking, local nonce/Host/Origin protection and unknown-path rejection.
+- Body bounds, duplicate length/auth headers, incomplete bodies, hop-header removal.
+- Model list and custom picker configuration without changing the profile.
+- Settings conflicts, including Windows case-insensitive environment names.
+- Child cwd/argument/profile preservation, key exclusion and router shutdown.
+- Parent interrupt handler does not terminate a child that handles cancellation.
+
+An independent code review found four issues; regression tests were added and the
+issues corrected: parent Ctrl+C handling, settings-name casing, malformed media
+sources, and repeated capability/Connection headers.
+
+## Not verified live
+
+The initial environment could not find Claude Code. A follow-up on 2026-08-28
+found the installed native executable at
+`C:\nvm4w\nodejs\node_modules\@anthropic-ai\claude-code\bin\claude.exe`,
+version 2.1.247. The PATH entry is an npm shim, which the launcher rejects;
+use the native executable explicitly with `--claude`.
+
+All 35 offline tests passed again on Windows with Python 3.14.6, and
+`python -m py_compile launch.py router.py` passed.
+
+Claude's own `auth status --json` command reported `loggedIn: true`,
+`authMethod: claude.ai`, `apiProvider: firstParty`, and `subscriptionType: pro`.
+This is local authentication status, not proof of a successful subscription
+inference request. No credential file was inspected directly.
+
+Preflight with the explicit executable is blocked by `ANTHROPIC_BASE_URL` in
+the inherited `D:\Projects\.claude\settings.local.json`. That settings file was
+not modified. No OpenRouter key is present in the launcher's inspected environment,
+and no model IDs have been selected. No live provider inference requests were made.
+Therefore no claim is made that an actual subscription session has successfully
+switched providers. Windows console cancellation is tested at the handler level,
+not by injecting a real Ctrl+C into a running Claude terminal.
+
+Still to verify with your installation:
+
+1. Run native Claude and confirm subscription authentication in `/status`.
+2. Start the launcher from a small scratch project with a real model ID and enter
+   your OpenRouter key in its hidden prompt.
+3. Confirm `/status` still shows the subscription login with the local base URL.
+4. Send a short native request. Check it does not appear in OpenRouter Activity.
+5. Select `/model or/provider/model` and confirm that exact model was accepted.
+   Ask it to recall a harmless phrase from the preceding turn, and perform one
+   harmless read-only tool action. Confirm the request in OpenRouter Activity.
+6. Switch to `/model sonnet`, check recall again, and confirm native usage.
+7. Exercise Ctrl+C and `/exit`, then resume the same session if desired.
+8. Only then test a normal project, context-window behavior and subagent routing.
+
+Use a disposable project and non-sensitive text for this check. Do not share API
+keys or raw debug traces. Live API requests incur the applicable provider charges.
