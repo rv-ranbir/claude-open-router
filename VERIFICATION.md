@@ -30,6 +30,22 @@ An independent code review found four issues; regression tests were added and th
 issues corrected: parent Ctrl+C handling, settings-name casing, malformed media
 sources, and repeated capability/Connection headers.
 
+## Skill packaging checks (2026-08-28)
+
+The project now includes `SKILL.md` and a standard-library `install_skill.py`.
+The full suite passes 40 tests (35 router/launcher checks plus five installer tests).
+Installer tests use temporary destinations only, covering self-contained execution
+from another working directory, private-file exclusion, Codex/Claude profile
+locations, unchanged settings, no overwrite, incomplete-bundle rejection, and cleanup after an injected write failure.
+Compilation checks pass for `launch.py`, `router.py`, and `install_skill.py`.
+The skill-creator metadata validator passes for the skill entrypoint. An independent
+application review retrieved the correct preflight/resume commands and respected
+the settings, credential, and live-verification boundaries. Its checkout-only
+testing clarification and installer rollback coverage findings were addressed.
+
+No personal skill directory was modified during verification. Installation itself
+makes no provider requests and does not resolve the live preflight blocker below.
+
 ## Not verified live
 
 The initial environment could not find Claude Code. A follow-up on 2026-08-28

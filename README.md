@@ -12,6 +12,42 @@ Choose the upstream by model name:
 subscription or OpenRouter account.** See [VERIFICATION.md](VERIFICATION.md).
 This is a personal local utility, not an Anthropic-supported multi-model product.
 
+## Install as a skill
+
+From this repository, choose the agent that should discover the skill:
+
+```powershell
+python install_skill.py --target codex
+python install_skill.py --target claude
+```
+
+Run either command, or both if wanted. Codex installs under
+`$CODEX_HOME/skills` (default `~/.codex/skills`); Claude Code installs under
+`$CLAUDE_CONFIG_DIR/skills` (default `~/.claude/skills`). Reload skills or start a
+new agent session, then ask it to use `claude-open-router` to set up model switching.
+In Codex you can explicitly invoke `$claude-open-router`.
+
+For a custom location or a portable folder to share:
+
+```powershell
+python install_skill.py --skills-dir "D:\Projects\skill-bundles"
+```
+
+The installer appends `claude-open-router` and copies only the skill instructions,
+router, launcher, installer, example model file, and documentation. The result is
+self-contained; it does not depend on this checkout. It needs Python 3.10+ but no
+pip packages or network access to install. You can copy or zip that generated folder
+and place it in another machine's skills directory.
+
+Existing destinations are refused, never overwritten. To update, move the old
+skill folder aside first, then rerun the installer. To uninstall, remove only the
+installed `claude-open-router` folder. No persistent Claude settings are changed,
+and keys/local model configuration are not packaged. Installation does not launch
+Claude, authorize paid requests, or fix existing preflight conflicts.
+
+The skill folder contains its own `launch.py`; use its absolute path when launching
+from another project. Repository paths in the examples below refer to this checkout.
+
 ## Requirements
 
 - Python 3.10 or newer. No pip packages are required.
@@ -176,7 +212,7 @@ No installation or persistent router setting needs undoing.
 
 ## Verify locally
 
-From the folder containing `launch.py`:
+From the repository checkout (the installed skill does not include `tests/`):
 
 ```text
 python -m unittest discover -s tests -v
@@ -185,6 +221,9 @@ python launch.py --help
 ```
 
 These tests contact only temporary loopback servers and use fake credentials.
+For an installed skill, use `python "<skill-folder>/launch.py" --help` and run
+`--check` from your intended project; preflight makes no API requests and may
+report existing configuration conflicts.
 
 ## Reference documentation
 
