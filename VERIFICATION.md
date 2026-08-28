@@ -68,8 +68,15 @@ The CLI now reports the exact release identity with
 `claude-router version` before an installed command is trusted for secret-bearing
 setup. The documented production command pins both `skills@1.5.23` and the
 `v0.1.0` package tag, and setup explicitly begins in the intended project.
-This verifies local package discovery and copying, not installation from the
-published GitHub revision and not live provider behavior.
+After commit `fe5df20` and tag `v0.1.0` were published, the documented
+`skills@1.5.23` command and exact tagged GitHub skill path were tested again
+with project scope in a disposable directory. Global scope was intentionally
+omitted so verification could not modify personal Claude skills. The remote
+install discovered one skill, copied the same ten expected files, and its
+downloaded CLI printed `claude-open-router 0.1.0`. The disposable directory
+was removed afterward. This verifies published package retrieval and copying,
+not live provider behavior; the immutable release artifact's embedded verification
+record predates this post-publication check.
 
 ## CLI command and credential checks (2026-08-28)
 
