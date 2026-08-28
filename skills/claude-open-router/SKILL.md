@@ -33,12 +33,27 @@ settings, upload context, or incur provider charges.
 
 ## Setup and launch
 
-Use the installed `claude-router` CLI for normal operation. If it is missing,
-run this skill folder's `install_cli.py` in the user's interactive terminal once.
-It offers Windows user PATH registration and invokes setup; get authorization for
-installation outside the workspace and PATH changes. The user never needs to type
-absolute launcher paths for everyday work. Skill installation alone does not
-register the command. Read README for installation/update/rollback details.
+When invoked as `/claude-open-router install`, resolve the command path and
+run `claude-router version`. This release must print exactly
+`claude-open-router 0.1.0`. If the command is absent, ask for authorization to
+install outside the current project and change the Windows user PATH, then run
+this skill folder's bundled `install_cli.py` with `--add-path --no-setup`. Resolve
+the script relative to this `SKILL.md`; do not assume the user's current directory
+or ask them to type an absolute skill path.
+
+If the command exists but its identity/version differs, stop and show only the
+resolved executable path and reported version. Do not run setup or request a key.
+Get explicit approval before following README's move-aside and reinstall procedure.
+If a matching command resolves outside this router's normal user installation or
+an explicitly chosen custom prefix, ask the user to confirm that path before use.
+Do not run setup in an agent tool terminal because the OpenRouter key must be
+entered privately. Tell the user to open a new terminal, change to the intended
+project, and run `claude-router setup` themselves.
+
+Use the installed `claude-router` CLI for normal operation. Skill installation
+alone does not register the command, change PATH, edit Claude settings, read a
+credential, or make a provider request. Read README for installation, updates,
+rollback, and compatibility details.
 
 1. Run `claude-router setup` in the intended project. It discovers native Claude
    and asks for exact OpenRouter model IDs. If discovery fails, use

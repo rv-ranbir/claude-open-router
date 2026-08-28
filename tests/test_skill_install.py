@@ -12,6 +12,7 @@ from unittest.mock import patch
 import install_skill
 
 ROOT = Path(__file__).resolve().parents[1]
+NPX_SKILL = ROOT / 'skills' / 'claude-open-router'
 
 
 class SkillInstallTests(unittest.TestCase):
@@ -24,11 +25,10 @@ class SkillInstallTests(unittest.TestCase):
             base = Path(tmp)
             source = base / 'source'
             source.mkdir()
-            for name in ('install_skill.py', 'SKILL.md', 'launch.py', 'router.py',
-                         'README.md', 'VERIFICATION.md', 'models.example.json',
-                         'cli.py', 'install_cli.py', 'windows_credentials.py'):
-                if (ROOT / name).is_file():
-                    shutil.copyfile(ROOT / name, source / name)
+            for name in install_skill.BUNDLE:
+                origin = NPX_SKILL / name if name == 'SKILL.md' else ROOT / name
+                if origin.is_file():
+                    shutil.copyfile(origin, source / name)
             (source / '.env').write_text('private-test-key')
             (source / 'models.local.json').write_text('private-model')
             result = self.run_installer('--skills-dir', base / 'skills with spaces', source=source)
@@ -98,6 +98,36 @@ class SkillInstallTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn('incomplete', result.stderr.lower())
             self.assertFalse((base / 'skills').exists())
+
+
+class NpxSkillPackageTests(unittest.TestCase):
+    def test_npx_discovery_directory_contains_the_complete_runtime(self):
+        self.assertFalse((ROOT / 'SKILL.md').exists(),
+                         'a root skill shadows bundled files in the skills CLI')
+        self.assertTrue((NPX_SKILL / 'SKILL.md').is_file())
+        self.assertEqual(
+            {path.name for path in NPX_SKILL.iterdir() if path.is_file()},
+            set(install_skill.BUNDLE),
+        )
+
+    def test_npx_package_matches_the_reviewed_root_bundle(self):
+        for name in set(install_skill.BUNDLE) - {'SKILL.md'}:
+            with self.subTest(name=name):
+                self.assertEqual(
+                    (NPX_SKILL / name).read_bytes(),
+                    (ROOT / name).read_bytes(),
+                )
+
+    def test_npx_package_runs_without_the_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            isolated = Path(tmp) / 'claude-open-router'
+            shutil.copytree(NPX_SKILL, isolated)
+            result = subprocess.run(
+                [sys.executable, str(isolated / 'install_cli.py'), '--help'],
+                cwd=Path(tmp), capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('--add-path', result.stdout)
 
 
 if __name__ == '__main__':

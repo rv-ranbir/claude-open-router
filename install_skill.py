@@ -19,7 +19,9 @@ def main(argv=None):
     destination.add_argument('--skills-dir', type=Path,
                              help='Custom skills parent directory; the skill name is appended')
     args = parser.parse_args(argv)
-    source = Path(__file__).resolve().parent
+    script_root = Path(__file__).resolve().parent
+    packaged = script_root / 'skills' / NAME
+    source = packaged if packaged.is_dir() else script_root
     try:
         # An explicit list avoids copying local configuration, keys, caches or Git data.
         if any(not (source / name).is_file() or (source / name).is_symlink() for name in BUNDLE):

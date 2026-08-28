@@ -68,6 +68,13 @@ class CliTests(unittest.TestCase):
         self.assertIs(run.call_args.kwargs['key_provider'], cli.windows_credentials.load_key)
         self.assertEqual(dict(os.environ), original)
 
+    def test_version_identifies_runtime_without_configuration_access(self):
+        output = io.StringIO()
+        with patch.object(cli, 'load_config', side_effect=AssertionError('must not read config')), \
+             contextlib.redirect_stdout(output):
+            self.assertEqual(cli.main(['version']), 0)
+        self.assertEqual(output.getvalue().strip(), 'claude-open-router 0.1.0')
+
     def test_check_never_reads_saved_key(self):
         self.config('credential-manager')
         with patch.object(cli.launch, 'main', return_value=0) as run, \

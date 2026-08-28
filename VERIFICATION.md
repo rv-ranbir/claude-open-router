@@ -32,7 +32,8 @@ sources, and repeated capability/Connection headers.
 
 ## Skill packaging checks (2026-08-28)
 
-The project now includes `SKILL.md` and a standard-library `install_skill.py`.
+The project includes a standard-library `install_skill.py` and a self-contained
+skill payload under `skills/claude-open-router`.
 The full suite passes 40 tests (35 router/launcher checks plus five installer tests).
 Installer tests use temporary destinations only, covering self-contained execution
 from another working directory, private-file exclusion, Codex/Claude profile
@@ -45,6 +46,30 @@ testing clarification and installer rollback coverage findings were addressed.
 
 No personal skill directory was modified during verification. Installation itself
 makes no provider requests and does not resolve the live preflight blocker below.
+
+## npx skill packaging checks (2026-08-28)
+
+The root skill entrypoint was moved to `skills/claude-open-router/SKILL.md`
+because the `skills` CLI deliberately installs only `SKILL.md` for a
+root-level skill and would omit sibling runtime files. Package tests enforce the
+discovery layout, exact reviewed bundle, private-file exclusion, and standalone
+execution of the bundled CLI installer.
+
+Using `skills@1.5.23` against the local repository, `npx skills add ... --list`
+found exactly one `claude-open-router` skill. A noninteractive `--copy`
+installation into a disposable project installed all ten expected files:
+the skill entrypoint, router/launcher, CLI and credential helpers, both installers,
+model example, README, and verification record. The disposable directory was
+removed afterward; no personal Claude or Codex skill directory was modified.
+The current standard suite contains 66 tests: 65 pass and the opt-in native
+Credential Manager integration test is skipped. Compilation checks pass for both
+the root runtime and packaged copies, and the skill metadata validator passes.
+The CLI now reports the exact release identity with
+`claude-router version` before an installed command is trusted for secret-bearing
+setup. The documented production command pins both `skills@1.5.23` and the
+`v0.1.0` package tag, and setup explicitly begins in the intended project.
+This verifies local package discovery and copying, not installation from the
+published GitHub revision and not live provider behavior.
 
 ## CLI command and credential checks (2026-08-28)
 

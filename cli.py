@@ -12,6 +12,8 @@ import launch
 import windows_credentials
 from launch import hidden_key
 
+VERSION = '0.1.0'
+
 
 def config_home():
     if os.environ.get('CLAUDE_ROUTER_HOME'):
@@ -234,8 +236,12 @@ def main(argv=None):
     start.add_argument('claude_args', nargs=argparse.REMAINDER, help='Additional Claude arguments after --')
     commands.add_parser('check', help='Preflight only; no key reads or provider requests')
     commands.add_parser('forget-key', help='Delete only this router OpenRouter credential from Windows storage')
+    commands.add_parser('version', help='Print this router runtime identity and version')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'version':
+            print('claude-open-router ' + VERSION)
+            return 0
         if args.command == 'setup':
             return setup(args)
         if args.command == 'forget-key':

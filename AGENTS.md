@@ -7,3 +7,6 @@
   do not commit API keys, credentials, local model configuration, or Python caches.
 - Run `python -m unittest discover -s tests -v` before committing code changes.
 - Keep live subscription/OpenRouter verification distinct from offline tests.
+- Keep the distributable files under `skills/claude-open-router` aligned with
+  their reviewed root runtime/documentation counterparts; the test suite enforces
+  byte equality for every duplicated bundle file.

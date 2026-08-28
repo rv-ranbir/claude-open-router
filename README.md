@@ -34,46 +34,64 @@ A skill is agent instructions plus bundled tools, not a provider integration int
 its host. The client launched by this package is always Claude Code, regardless
 of the skill's installation destination.
 
-## Install the CLI once
+## Install without cloning
 
-From this repository in your own PowerShell terminal:
+Install the self-contained skill globally for Claude Code with the open-source
+[`skills` CLI](https://github.com/vercel-labs/skills):
 
 ```powershell
-python install_cli.py
+npx skills@1.5.23 add https://github.com/rv-ranbir/claude-open-router/tree/v0.1.0/skills/claude-open-router -g -a claude-code --copy -y
 ```
 
-No pip installation is required. The installer copies the command runtime, asks
-whether to add it to your **Windows user PATH**, then starts interactive setup.
-Setup discovers the native Claude executable (including the common npm native
-layout), asks for your exact OpenRouter model IDs, runs preflight, and offers to
-save your key in Windows Credential Manager. Enter the key only in that hidden
-terminal prompt. When a saved `ANTHROPIC_BASE_URL` conflicts, setup offers the
-confirmed repair described below. Any remaining preflight failure stops setup
-before requesting a key.
+This requires Node.js/npm and network access for installation. It copies only the
+packaged `skills/claude-open-router` directory into Claude's skill location; it
+does not clone a working repository, install Python packages, change Claude
+settings, read credentials, or make provider requests.
 
-Open a new terminal after installation. Everyday commands need no file paths:
+Start Claude Code after installation and invoke:
+
+```text
+/claude-open-router install
+```
+
+Claude checks for the command and, with your approval, runs the skill's bundled
+CLI installer with `--add-path --no-setup`. You do not need to find or type the
+installed skill path. Open a new PowerShell terminal afterward, change to the project Claude should
+work on, and run setup yourself so project/parent settings are checked and the
+OpenRouter key stays in a hidden local prompt:
 
 ```powershell
+Set-Location "D:\path\to\your-project"
 claude-router setup
+```
+
+Setup discovers the native Claude executable, asks for exact OpenRouter model IDs,
+runs preflight, and offers to save the key in Windows Credential Manager. Never
+paste the key into Claude, chat, command arguments, settings JSON, or this repository.
+
+Then use these commands from the project Claude should work on:
+
+```powershell
 claude-router check
 claude-router start
 claude-router start --resume
 ```
 
-Setup is needed only initially or to change configuration. `start --resume` opens
-Claude's conversation picker; `start --resume SESSION` resumes a specific session.
-Extra Claude arguments go after `--`, for example `claude-router start -- --model sonnet`.
-Run `check` and `start` from the project you want Claude to work on.
+`start --resume` opens Claude's conversation picker; `start --resume SESSION`
+resumes a specific session. Extra Claude arguments go after `--`, for example
+`claude-router start -- --model sonnet`.
 
-For installation without configuration, use
-`python install_cli.py --add-path --no-setup` on Windows. For a custom destination,
-use `--prefix` and `--no-path`; add its `bin` directory to PATH yourself. Automatic
-PATH registration and saved-key storage are Windows-only. On other systems use
-`--no-path` and setup with `--no-save-key`; that path has not been tested live here.
-The command uses the Python executable that installed it; reinstall if Python moves.
-Packaged Windows hosts may redirect AppData storage; the installer registers the
-actual created path. Keep the printed installation location and use that same
-`--prefix` when updating, so you do not create competing command installations.
+If you are developing from a checkout, `python install_cli.py` remains available.
+It can register the Windows user PATH and start setup interactively. For
+installation without configuration, use `python install_cli.py --add-path
+--no-setup`. A custom destination can use `--prefix` with `--no-path`; add its
+`bin` directory to PATH yourself. Automatic PATH registration and saved-key
+storage are Windows-only. On other systems use `--no-path` and setup with
+`--no-save-key`; that path has not been tested live here.
+
+The command uses the Python executable that installed it; reinstall if Python
+moves. Packaged Windows hosts may redirect AppData storage, so retain the actual
+installation path printed by the installer.
 
 ### Setup repairs saved base-URL conflicts
 
@@ -149,49 +167,40 @@ Before uninstalling, use `claude-router forget-key` if you want the saved key de
 Remove only the installed `cli` directory and its `bin` entry from your user PATH;
 optionally remove the separate router configuration. Do not remove Claude settings.
 
-## Install setup guidance as a skill
+## Install for Codex or from a checkout
 
-From this repository, choose where the agent should discover the instructions.
-`--target` selects the **skill directory**, not the routed client:
-
+The router cannot route Codex CLI or Codex desktop requests. Installing the skill
+for Codex only gives Codex the same instructions for operating Claude Code:
 
 ```powershell
-python install_skill.py --target codex
-python install_skill.py --target claude
+npx skills@1.5.23 add https://github.com/rv-ranbir/claude-open-router/tree/v0.1.0/skills/claude-open-router -g -a codex --copy -y
 ```
 
-Run either command, or both if wanted. Codex installs under
-`$CODEX_HOME/skills` (default `~/.codex/skills`); Claude Code installs under
-`$CLAUDE_CONFIG_DIR/skills` (default `~/.claude/skills`). Reload skills or start a
-new agent session, then ask it to use `claude-open-router` to set up model switching
-**in Claude Code**.
-In Codex you can explicitly invoke `$claude-open-router`.
+In Codex, invoke `$claude-open-router`. In Claude Code, invoke
+`/claude-open-router`. If the personal skill directory did not exist when the
+agent started, restart the agent after installation.
 
-For a custom location or a portable folder to share:
+For an offline installation from a trusted checkout, the standard-library fallback
+is still supported:
 
 ```powershell
+python install_skill.py --target claude
+python install_skill.py --target codex
 python install_skill.py --skills-dir "D:\Projects\skill-bundles"
 ```
 
-The installer appends `claude-open-router` and copies only the skill instructions,
-router, launcher, CLI/credential helpers, installers, example model file, and documentation. The result is
-self-contained; it does not depend on this checkout. It needs Python 3.10+ but no
-pip packages or network access to install. You can copy or zip that generated folder
-and place it in another machine's skills directory.
+`--target` selects only the skill host, never the client being routed. The fallback
+copies the same reviewed payload as `npx skills add`, refuses to overwrite an
+existing destination, and never packages keys or local model configuration.
 
-Existing destinations are refused, never overwritten. To update, exit any router
-using that installed copy, move the old skill folder outside the active skills
-directory, then rerun the installer. Keep the backup until the replacement passes
-preflight and your live checks. To roll back, move the replacement aside and restore
-the backup to its original name. To uninstall, remove only the
-installed `claude-open-router` folder. No persistent Claude settings are changed,
-and keys/local model configuration are not packaged. Installation does not launch
-Claude, authorize paid requests, or fix existing preflight conflicts. Installing
-the skill does not register the CLI command; run its bundled `install_cli.py` once
-if the command is not installed.
-
-The skill folder contains its own `launch.py`; use its absolute path when launching
-from another project. Repository paths in the examples below refer to this checkout.
+The recommended npx command pins both `skills@1.5.23` and this package's
+`v0.1.0` release tag. For a later release, review its notes, replace the tag in
+the command, and install that release; do not silently float production installs
+to a moving branch. Skill updates and CLI runtime updates are separate. Before
+updating the runtime, stop routed sessions, move the existing CLI directory aside,
+invoke the new skill's install flow, and retain the old runtime until preflight and
+live checks pass. Use `claude-router forget-key` before uninstalling only if you
+also want this router's saved Credential Manager entry deleted.
 
 ## Production-readiness gates
 
