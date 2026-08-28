@@ -36,7 +36,7 @@ class SkillInstallTests(unittest.TestCase):
             installed = base / 'skills with spaces' / 'claude-open-router'
             self.assertEqual({p.name for p in installed.iterdir()}, {
                 'install_skill.py', 'SKILL.md', 'launch.py', 'router.py',
-                'README.md', 'VERIFICATION.md', 'models.example.json',
+                'README.md', 'VERIFICATION.md', 'models.example.json', 'LICENSE',
                 'cli.py', 'install_cli.py', 'windows_credentials.py'})
             # Launch from a different cwd, using only installed files.
             result = subprocess.run([sys.executable, str(installed / 'launch.py'), '--help'],
