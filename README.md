@@ -22,6 +22,16 @@ Use one Claude Code session, profile, and conversation while manually switching 
 
 Routing is manual. There is no automatic fallback, paid retry, or quota-based provider switch.
 
+## Prerequisites
+
+- Windows 10 or 11 for the verified install path and Credential Manager support.
+- Node.js/npm with `npx` available for skill installation.
+- Python 3.10 or newer; no pip packages are required.
+- The unmodified Claude Code terminal CLI, already logged in to your subscription.
+- An OpenRouter API key and exact model ID for a model that supports the tools you need.
+
+macOS, Linux, and WSL can use the standard-library router, but their installation and live provider flow are not yet certified.
+
 ## Quick start
 
 ### 1. Confirm native subscription login
@@ -38,7 +48,13 @@ Run `/status` in Claude. Confirm it reports subscription login rather than an An
 npx skills add rv-ranbir/claude-open-router -g -a claude-code --copy -y
 ```
 
-Start Claude Code after installation and invoke:
+Start Claude Code after installation:
+
+```powershell
+claude
+```
+
+Then invoke:
 
 ```text
 /claude-open-router install
@@ -172,7 +188,10 @@ Invoke `$claude-open-router` in Codex. This installs guidance only; it does not 
 
 ### Offline skill installation
 
+Run these from a cloned/extracted repository or a complete portable bundle containing `install_skill.py`:
+
 ```powershell
+Set-Location "D:\path\to\claude-open-router"
 python install_skill.py --target claude
 python install_skill.py --target codex
 python install_skill.py --skills-dir "D:\Projects\skill-bundles"
@@ -182,7 +201,11 @@ The offline installer copies the self-contained payload, excludes credentials an
 
 ### Direct CLI installation
 
+Run these from a cloned/extracted repository or complete installed skill bundle containing `install_cli.py`:
+
 ```powershell
+Set-Location "D:\path\to\claude-open-router"
+
 # Interactive install and setup
 python install_cli.py
 
@@ -258,28 +281,84 @@ The router sees native credentials transiently while forwarding native requests,
 
 ## Update and uninstall
 
-Update the skill:
+### Update the skill
 
 ```powershell
 npx skills update claude-open-router -g -y
 ```
 
-This does not replace the separately installed CLI. To update that runtime, exit routed sessions, move its printed installation directory aside, invoke `/claude-open-router install` from the updated skill, then run preflight and live checks. Retain the old runtime until the new one passes.
+This does not replace the separately installed CLI runtime.
 
-Remove the saved key and skill:
+### Update the CLI runtime
+
+Exit all routed Claude sessions. Resolve and inspect the current installation before moving it:
 
 ```powershell
+$routerCommand = Get-Command claude-router -ErrorAction Stop
+$routerBin = Split-Path -Parent $routerCommand.Source
+$routerCli = Split-Path -Parent $routerBin
+$routerCli
+```
+
+After confirming that `$routerCli` is this router's installation directory:
+
+```powershell
+Move-Item -LiteralPath $routerCli -Destination "$routerCli.backup"
+```
+
+Invoke `/claude-open-router install` from the updated skill, open a new terminal, then run `claude-router version`, `claude-router check`, and the live checklist. Retain the backup until the new runtime passes. Nonsecret configuration and the saved key live separately and survive runtime replacement.
+
+### Uninstall
+
+First resolve the exact runtime and PATH entry, then remove the saved key and skill:
+
+```powershell
+$routerCommand = Get-Command claude-router -ErrorAction Stop
+$routerBin = Split-Path -Parent $routerCommand.Source
+$routerCli = Split-Path -Parent $routerBin
+$routerCli
+$routerBin
+
 claude-router forget-key
 npx skills remove claude-open-router -g -a claude-code -y
 ```
 
-Removing the skill does not remove the CLI runtime or nonsecret configuration.
+After reviewing both displayed paths, use this guarded cleanup to remove only that runtime and its exact Windows user PATH entry:
 
-To bypass the router, exit Claude and run ordinary `claude`. If Claude remembered a prefixed model:
+```powershell
+if ((Read-Host "Type REMOVE to delete $routerCli") -ne "REMOVE") {
+    throw "Cancelled"
+}
+
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$keptEntries = $userPath -split ";" |
+    Where-Object { $_.Trim().Trim('"') -ne $routerBin }
+[Environment]::SetEnvironmentVariable(
+    "Path",
+    ($keptEntries -join ";"),
+    "User"
+)
+Remove-Item -LiteralPath $routerCli -Recurse
+```
+
+Open a new terminal afterward. The nonsecret configuration remains by default so reinstalling can reuse it. To remove the default Windows configuration too, inspect it first and then delete it explicitly:
+
+```powershell
+Get-Content -LiteralPath "$env:LOCALAPPDATA\ClaudeRouter\config.json"
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\ClaudeRouter\config.json"
+```
+
+Do not use that default path when `CLAUDE_ROUTER_HOME` was set. The configuration never contains the OpenRouter key.
+
+### Bypass the router
+
+Exit Claude with `/exit` and run ordinary `claude`. If Claude remembered a prefixed model:
 
 ```powershell
 claude --model sonnet
 ```
+
+The temporary loopback URL needs no cleanup.
 
 ## Troubleshooting
 
